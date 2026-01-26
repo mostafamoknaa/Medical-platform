@@ -2,16 +2,22 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
- Ame as Controller;
 use App\Http\Controllers\Controller;
 use App\Models\Coupon;
 use Illuminate\Http\Request;
 
 class CouponController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(Coupon::latest()->get());
+        $query = Coupon::latest();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where('code', 'like', "%{$search}%");
+        }
+
+        return response()->json($query->paginate(10));
     }
 
     public function store(Request $request)

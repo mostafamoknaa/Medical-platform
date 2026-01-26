@@ -21,6 +21,11 @@ class FamilyMemberController extends Controller
             'birth_date' => 'required|date',
             'gender' => 'required|in:male,female,other',
             'medical_history' => 'nullable|string',
+            'id_number' => 'nullable|string',
+            'id_expiry_date' => 'nullable|date',
+            'insurance_company' => 'nullable|string',
+            'insurance_policy_number' => 'nullable|string',
+            'insurance_expiry_date' => 'nullable|date',
         ]);
 
         $member = $request->user()->familyMembers()->create($request->all());

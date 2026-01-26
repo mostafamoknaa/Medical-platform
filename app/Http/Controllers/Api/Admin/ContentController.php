@@ -9,9 +9,17 @@ use Illuminate\Support\Str;
 
 class ContentController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(ContentPage::latest()->get());
+        $query = ContentPage::latest();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where('title', 'like', "%{$search}%")
+                ->orWhere('slug', 'like', "%{$search}%");
+        }
+
+        return response()->json($query->paginate(10));
     }
 
     public function store(Request $request)
@@ -23,7 +31,7 @@ class ContentController extends Controller
         ]);
 
         $validated['slug'] = Str::slug($validated['title']);
-        
+
         $page = ContentPage::create($validated);
         return response()->json($page, 201);
     }

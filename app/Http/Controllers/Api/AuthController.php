@@ -18,6 +18,17 @@ class AuthController extends Controller
             'name' => 'required|string|max:255',
             'phone' => 'required|string|unique:users',
             'password' => ['required', 'confirmed', Password::defaults()],
+            'id_number' => 'nullable|string',
+            'id_expiry_date' => 'nullable|date',
+            'birth_date' => 'nullable|date',
+            'gender' => 'nullable|in:male,female,other',
+            'insurance_company' => 'nullable|string',
+            'insurance_policy_number' => 'nullable|string',
+            'insurance_expiry_date' => 'nullable|date',
+            'medical_history' => 'nullable|string',
+            'address' => 'nullable|string',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
         ]);
 
         if ($validator->fails()) {
@@ -29,6 +40,17 @@ class AuthController extends Controller
             'phone' => $request->phone,
             'password' => Hash::make($request->password),
             'role' => 'user',
+            'id_number' => $request->id_number,
+            'id_expiry_date' => $request->id_expiry_date,
+            'birth_date' => $request->birth_date,
+            'gender' => $request->gender,
+            'insurance_company' => $request->insurance_company,
+            'insurance_policy_number' => $request->insurance_policy_number,
+            'insurance_expiry_date' => $request->insurance_expiry_date,
+            'medical_history' => $request->medical_history,
+            'address' => $request->address,
+            'latitude' => $request->latitude,
+            'longitude' => $request->longitude,
         ]);
 
         // Simulate OTP sending
@@ -45,6 +67,12 @@ class AuthController extends Controller
             'phone' => 'required|string|unique:users',
             'password' => ['required', 'confirmed', Password::defaults()],
             'provider_type' => 'required|in:individual,center',
+            'department_id' => 'required|exists:departments,id',
+            'specialty_id' => 'required|exists:specialties,id',
+            'license_number' => 'required|string',
+            'id_document' => 'required|file|mimes:pdf,jpg,png,jpeg|max:2048',
+            'license_document' => 'required|file|mimes:pdf,jpg,png,jpeg|max:2048',
+            'insurance_document' => 'nullable|file|mimes:pdf,jpg,png,jpeg|max:2048',
         ]);
 
         if ($validator->fails()) {
@@ -58,10 +86,20 @@ class AuthController extends Controller
             'role' => 'provider',
         ]);
 
-        $user->provider()->create([
+        $documents = [];
+        foreach (['id_document', 'license_document', 'insurance_document'] as $doc) {
+            if ($request->hasFile($doc)) {
+                $documents[$doc] = $request->file($doc)->store('provider_docs', 'public');
+            }
+        }
+
+        $user->provider()->create(array_merge([
             'provider_type' => $request->provider_type,
+            'department_id' => $request->department_id,
+            'specialty_id' => $request->specialty_id,
+            'license_number' => $request->license_number,
             'verification_status' => 'pending',
-        ]);
+        ], $documents));
 
         return response()->json([
             'message' => 'Provider registered successfully. Verification pending.',

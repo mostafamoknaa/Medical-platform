@@ -15,6 +15,9 @@ class Provider extends Model
         'bio',
         'verification_status',
         'wallet_balance',
+        'id_document',
+        'license_document',
+        'insurance_document',
     ];
 
     public function user()

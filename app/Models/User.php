@@ -36,6 +36,7 @@ class User extends Authenticatable
         'latitude',
         'longitude',
         'phone_verified_at',
+        'fcm_token',
     ];
 
     protected $hidden = [
@@ -75,5 +76,10 @@ class User extends Authenticatable
     public function orders()
     {
         return $this->hasMany(Order::class);
+    }
+
+    public function isAdminOrStaff()
+    {
+        return in_array($this->role, ['admin', 'employee', 'accountant']);
     }
 }

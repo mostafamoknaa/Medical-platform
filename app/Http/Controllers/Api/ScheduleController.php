@@ -10,6 +10,16 @@ class ScheduleController extends Controller
 {
     public function index(Request $request)
     {
+        if ($request->user()->role === 'admin' || $request->user()->role === 'employee' || $request->user()->role === 'accountant') {
+            $providers = \App\Models\Provider::with(['user', 'schedules'])->withCount('schedules')->whereHas('schedules')->latest()->paginate(10);
+            $providers->getCollection()->transform(function ($p) {
+                $p->user_name = $p->user ? $p->user->name : 'Unknown User';
+                $p->user_phone = $p->user ? $p->user->phone : '---';
+                return $p;
+            });
+            return response()->json($providers);
+        }
+
         $provider = $request->user()->provider;
         if (!$provider) {
             return response()->json(['message' => 'Not a provider'], 403);

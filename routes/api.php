@@ -42,10 +42,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/users', [AdminDashboardController::class, 'users']);
         Route::put('/users/{user}', [AdminDashboardController::class, 'updateUser']);
         Route::delete('/users/{user}', [AdminDashboardController::class, 'deleteUser']);
-        
+
+        Route::get('/orders', [AdminDashboardController::class, 'orders']);
+        Route::get('/payments', [AdminDashboardController::class, 'payments']);
+        Route::get('/financial-reports', [AdminDashboardController::class, 'financialReports']);
+        Route::get('/system-scan', [AdminDashboardController::class, 'systemScan']);
+        Route::get('/download-backup', [AdminDashboardController::class, 'downloadBackup']);
+
         Route::get('/providers', [AdminDashboardController::class, 'providers']);
         Route::post('/providers/{provider}/verify', [AdminDashboardController::class, 'verifyProvider']);
-        
+
         Route::get('/departments', [AdminDashboardController::class, 'manageDepartments']);
         Route::post('/departments', [AdminDashboardController::class, 'manageDepartments']);
         Route::put('/departments/{department}', [AdminDashboardController::class, 'updateDepartment']);
@@ -71,7 +77,20 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('content', ContentController::class);
 
         // Notifications
+        Route::get('/notifications/unread-stats', [AdminDashboardController::class, 'unreadStats']);
+        Route::get('/received-notifications', [AdminDashboardController::class, 'receivedNotifications']);
+        Route::post('/notifications/{notification}/seen', [AdminDashboardController::class, 'markAsSeen']);
         Route::apiResource('notifications', NotificationController::class);
         Route::post('notifications/{notification}/send', [NotificationController::class, 'send']);
+
+        // Support Tickets (Admin Management)
+        Route::get('/support/tickets', [\App\Http\Controllers\Api\SupportController::class, 'index']);
+        Route::get('/support/tickets/{ticket}', [\App\Http\Controllers\Api\SupportController::class, 'show']);
+        Route::post('/support/tickets/{ticket}/reply', [\App\Http\Controllers\Api\SupportController::class, 'reply']);
+        Route::post('/support/tickets/{ticket}/status', [\App\Http\Controllers\Api\SupportController::class, 'updateStatus']);
     });
+
+    // Support (User/Provider access)
+    Route::post('/support/tickets', [\App\Http\Controllers\Api\SupportController::class, 'store']);
+    Route::get('/my-support-tickets', [\App\Http\Controllers\Api\SupportController::class, 'index']);
 });
