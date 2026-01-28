@@ -386,7 +386,18 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     }
 
-    async function renderSecurity() {
+    let securityRefreshTimer = null;
+    let currentView = 'security'; // Track current view for auto-refresh
+    let currentSecurityPage = 1;
+
+    async function renderSecurity(page = 1) {
+        if (securityRefreshTimer) clearInterval(securityRefreshTimer);
+        currentSecurityPage = page;
+
+        const res = await apiFetch(`/api/admin/security-stats?page=${page}`);
+        if (!res || !res.ok) return;
+        const data = await res.json();
+
         viewContent.innerHTML = `
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
                 <h1 class="view-title">${translations.security || 'Security'}</h1>
@@ -397,31 +408,35 @@ document.addEventListener('DOMContentLoaded', () => {
                     <button class="btn-primary" onclick="scanSystem()">
                         <i class="fas fa-shield-virus"></i> ${translations.scan_system || 'Scan System'}
                     </button>
+                    <button class="btn-icon" onclick="renderSecurity()" title="Refresh"><i class="fas fa-sync-alt"></i></button>
                 </div>
             </div>
             
             <div class="stats-grid">
                 <div class="stat-card">
                     <h3 style="color: var(--text-dim); font-size: 0.9rem;">${translations.backup_status || 'Backup Status'}</h3>
-                    <p style="font-size: 1.5rem; font-weight: 700; color: var(--success); margin: 0.5rem 0;">${translations.healthy || 'Healthy'}</p>
-                    <p style="font-size: 0.8rem; color: var(--text-dim);">${translations.last_backup || 'Last'}: Today, 02:00 AM</p>
+                    <p style="font-size: 1.5rem; font-weight: 700; color: ${data.backup_status === 'Healthy' ? 'var(--success)' : 'var(--danger)'}; margin: 0.5rem 0;">${data.backup_status}</p>
+                    <p style="font-size: 0.8rem; color: var(--text-dim);">${translations.last_backup || 'Last'}: ${data.last_backup}</p>
                 </div>
                 <div class="stat-card">
-                    <h3 style="color: var(--text-dim); font-size: 0.9rem;">${translations.system_security || 'System Security'}</h3>
-                    <p style="font-size: 1.5rem; font-weight: 700; color: var(--accent-primary); margin: 0.5rem 0;">Level 5</p>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <h3 style="color: var(--text-dim); font-size: 0.9rem;">${translations.system_security || 'System Security'}</h3>
+                        <span class="pulse-dot"></span>
+                    </div>
+                    <p style="font-size: 1.5rem; font-weight: 700; color: var(--accent-primary); margin: 0.5rem 0;">Level ${data.security_level}</p>
                     <p style="font-size: 0.8rem; color: var(--text-dim);">SSL: Active | Firewall: On</p>
                 </div>
                 <div class="stat-card">
                     <h3 style="color: var(--text-dim); font-size: 0.9rem;">${translations.login_attempts || 'Login Attempts'}</h3>
-                    <p style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin: 0.5rem 0;">12</p>
-                    <p style="font-size: 0.8rem; color: var(--text-dim);"><i class="fas fa-check-circle" style="color: var(--success)"></i> ${translations.all_authorized || 'All Authorized'}</p>
+                    <p style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin: 0.5rem 0;">${data.login_attempts}</p>
+                    <p style="font-size: 0.8rem; color: var(--text-dim);"><i class="fas fa-history" style="color: var(--accent-primary)"></i> ${translations.last_24h || 'Last 24 Hours'}</p>
                 </div>
             </div>
 
             <div class="data-table-container" style="margin-top: 2rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center; padding: 1.5rem;">
                     <h3 style="margin: 0;">${translations.security_audit_logs || 'Security Audit Logs'}</h3>
-                    <button class="btn-icon" onclick="showStatusHelp()" title="Status Help"><i class="fas fa-question-circle"></i></button>
+                    <small style="color: var(--text-dim)">Autoupdating...</small>
                 </div>
                 <table>
                     <thead>
@@ -434,15 +449,44 @@ document.addEventListener('DOMContentLoaded', () => {
                         </tr>
                     </thead>
                     <tbody>
-                        <tr><td>2026-01-26 15:30</td><td>Admin</td><td>Logged In</td><td>192.168.1.1</td><td><span class="badge badge-success">Success</span></td></tr>
-                        <tr><td>2026-01-26 14:15</td><td>Provider #12</td><td>Password Change</td><td>192.168.1.45</td><td><span class="badge badge-success">Success</span></td></tr>
-                        <tr><td>2026-01-26 12:00</td><td>System</td><td>Daily Backup</td><td>---</td><td><span class="badge badge-success">Success</span></td></tr>
-                        <tr><td>2026-01-26 10:45</td><td>Guest</td><td>Login Attempt</td><td>45.12.3.99</td><td><span class="badge badge-danger">Failed</span></td></tr>
+                        ${data.recent_logs.map(log => `
+                            <tr>
+                                <td>${log.time}</td>
+                                <td>${log.user}</td>
+                                <td>${log.action}</td>
+                                <td>${log.ip}</td>
+                                <td><span class="badge ${log.status === 'success' ? 'badge-success' : (log.status === 'pending' ? 'badge-warning' : 'badge-danger')}">${log.status.toUpperCase()}</span></td>
+                            </tr>
+                        `).join('')}
+                        ${data.recent_logs.length === 0 ? '<tr><td colspan="5" style="text-align: center; padding: 2rem;">No audit logs found.</td></tr>' : ''}
                     </tbody>
                 </table>
+                ${data.pagination ? `
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; border-top: 1px solid var(--glass-border);">
+                        <div style="color: var(--text-dim); font-size: 0.9rem;">
+                            Page ${data.pagination.current_page} of ${data.pagination.last_page} (${data.pagination.total} total logs)
+                        </div>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button class="btn-icon" onclick="renderSecurity(${data.pagination.current_page - 1})" ${data.pagination.current_page === 1 ? 'disabled' : ''} title="Previous">
+                                <i class="fas fa-chevron-left"></i>
+                            </button>
+                            <button class="btn-icon" onclick="renderSecurity(${data.pagination.current_page + 1})" ${data.pagination.current_page === data.pagination.last_page ? 'disabled' : ''} title="Next">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                ` : ''}
             </div>
         `;
+
+        // Set auto-refresh
+        securityRefreshTimer = setTimeout(() => {
+            if (currentView === 'security') renderSecurity(currentSecurityPage);
+        }, 30000);
     }
+
+    // Expose to global scope for onclick handlers
+    window.renderSecurity = renderSecurity;
 
     window.showStatusHelp = () => {
         Swal.fire({
@@ -477,11 +521,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `medical_backup_${new Date().toISOString().split('T')[0]}.json`;
+                a.download = `medical_backup_${new Date().toISOString().split('T')[0]}.zip`; // Standard Spatie backup is zip
                 document.body.appendChild(a);
                 a.click();
                 window.URL.revokeObjectURL(url);
                 Swal.fire(translations.ready || 'Ready!', translations.backup_ready_desc || 'Backup generated. Your file is in the browser Downloads folder.', 'success');
+                renderSecurity(); // Refresh logs
             } else {
                 throw new Error('Backup failed');
             }
@@ -500,12 +545,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const res = await apiFetch('/api/admin/system-scan');
         if (res && res.ok) {
+            renderSecurity(); // Refresh logs in background
             const data = await res.json();
-            let details = `<ul>`;
+            let details = `<div style="text-align: left; margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.8rem;">`;
+
             for (const [key, val] of Object.entries(data.checks)) {
-                details += `<li><b>${key}:</b> ${val ? '<span style="color:var(--success)">PASS</span>' : '<span style="color:var(--danger)">FAIL</span>'}</li>`;
+                const statusColor = val.status === 'OK' ? 'var(--success)' : (val.status === 'Warning' ? 'var(--accent-secondary)' : 'var(--danger)');
+                const statusText = val.status === 'OK' ? 'PASS' : (val.status === 'Warning' ? 'WARN' : 'FAIL');
+
+                details += `
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem;">
+                        <span style="color: var(--text-dim); text-transform: capitalize;">${key.replace('_', ' ')}</span>
+                        <div style="text-align: right;">
+                            <span style="color: ${statusColor}; font-weight: 700; font-size: 0.8rem;">${statusText}</span>
+                            ${val.status !== 'OK' ? `<br><small style="color: var(--text-dim); font-size: 0.7rem;">${val.message}</small>` : ''}
+                        </div>
+                    </div>
+                `;
             }
-            details += `</ul>`;
+            details += `</div>`;
 
             Swal.fire({
                 title: data.healthy ? (translations.scan_complete || 'Scan Complete') : (translations.scan_warning || 'Scan Warning'),

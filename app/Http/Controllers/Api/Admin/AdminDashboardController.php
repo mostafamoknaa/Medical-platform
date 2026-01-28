@@ -7,7 +7,11 @@ use App\Models\User;
 use App\Models\Provider;
 use App\Models\Order;
 use App\Models\Department;
+use App\Models\SecurityLog;
 use Illuminate\Http\Request;
+use App\Services\HealthCheckService;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Storage;
 
 class AdminDashboardController extends Controller
 {
@@ -367,50 +371,147 @@ class AdminDashboardController extends Controller
             });
     }
 
-    public function systemScan()
+    public function systemScan(Request $request, HealthCheckService $healthCheck)
     {
-        $checks = [
-            'database' => \Illuminate\Support\Facades\DB::connection()->getPdo() ? true : false,
-            'storage' => is_writable(storage_path()),
-            'env' => file_exists(base_path('.env')),
-            'logs' => file_exists(storage_path('logs/laravel.log')),
-        ];
+        $report = $healthCheck->run();
 
-        $healthy = !in_array(false, $checks, true);
+        SecurityLog::create([
+            'user_id' => $request->user()->id,
+            'user_name' => $request->user()->name,
+            'action' => 'Manual System Scan',
+            'ip_address' => $request->ip(),
+            'status' => $report['status'] === 'OK' ? 'success' : 'warning',
+            'details' => 'Overall status: ' . $report['status']
+        ]);
 
         return response()->json([
-            'healthy' => $healthy,
-            'checks' => $checks,
-            'message' => $healthy ? 'System scan completed. All services operational.' : 'System scan found issues.',
-            'timestamp' => now()->toDateTimeString(),
+            'healthy' => $report['status'] === 'OK',
+            'status' => $report['status'],
+            'checks' => $report['checks'],
+            'message' => $report['status'] === 'OK' ? 'System scan completed. All services operational.' : 'System scan found issues with status: ' . $report['status'],
+            'timestamp' => $report['timestamp'],
         ]);
     }
 
-    public function downloadBackup()
+    public function securityStats(Request $request)
     {
-        $data = [
-            'system_name' => 'Medical platform',
-            'backup_date' => now()->toDateTimeString(),
-            'total_users_count' => \App\Models\User::count(),
-            'total_orders_count' => \App\Models\Order::count(),
-            // Full Data Collections
-            'users' => \App\Models\User::all(),
-            'providers' => \App\Models\Provider::with('user')->get(),
-            'orders' => \App\Models\Order::with(['user', 'service'])->get(),
-            'security_logs' => [
-                ['time' => now()->subHours(2)->toDateTimeString(), 'user' => 'Admin', 'action' => 'System Backup', 'status' => 'Success'],
-                ['time' => now()->subHours(1)->toDateTimeString(), 'user' => 'System', 'action' => 'Security Scan', 'status' => 'Success'],
+        // Seed initial data if empty for demonstration
+        if (SecurityLog::count() === 0) {
+            SecurityLog::create(['action' => 'Login Attempt', 'user_name' => 'Guest', 'ip_address' => '45.12.3.99', 'status' => 'failed', 'details' => 'Invalid password']);
+            SecurityLog::create(['action' => 'Admin Login', 'user_name' => 'Admin', 'ip_address' => '192.168.1.1', 'status' => 'success']);
+            SecurityLog::create(['action' => 'Daily Backup', 'user_name' => 'System', 'status' => 'success']);
+        }
+
+        $backupName = config('app.name', 'laravel-backup');
+        $files = Storage::disk('local')->files($backupName);
+        $lastBackup = 'Never';
+        if (!empty($files)) {
+            $latestFile = collect($files)->sortByDesc(function ($file) {
+                return Storage::disk('local')->lastModified($file);
+            })->first();
+            $lastBackup = now()->setTimestamp(Storage::disk('local')->lastModified($latestFile))->diffForHumans();
+        }
+
+        // Calculate security level based on some factors
+        $level = 5;
+        if (empty($files))
+            $level--;
+        if (config('app.debug'))
+            $level--;
+
+        // Get paginated logs
+        $logs = SecurityLog::latest()->paginate(10);
+
+        return response()->json([
+            'backup_status' => !empty($files) ? 'Healthy' : 'No Backups',
+            'last_backup' => $lastBackup,
+            'security_level' => max(1, $level),
+            'login_attempts' => SecurityLog::where('action', 'Login Attempt')->where('created_at', '>=', now()->startOfDay())->count(),
+            'recent_logs' => $logs->map(function ($log) {
+                return [
+                    'time' => $log->created_at->format('Y-m-d H:i'),
+                    'user' => $log->user_name ?? 'System',
+                    'action' => $log->action,
+                    'ip' => $log->ip_address ?? '---',
+                    'status' => $log->status
+                ];
+            }),
+            'pagination' => [
+                'current_page' => $logs->currentPage(),
+                'last_page' => $logs->lastPage(),
+                'per_page' => $logs->perPage(),
+                'total' => $logs->total()
             ]
-        ];
+        ]);
+    }
 
-        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-        $fileName = 'full_system_backup_' . date('Y_m_d_His') . '.json';
+    public function downloadBackup(Request $request)
+    {
+        try {
+            // Fix for Windows Winsock error 10106
+            // Ensure SystemRoot is available for process spawning
+            if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
+                $sysRoot = getenv('SystemRoot') ?: 'C:\Windows';
+                putenv("SystemRoot=$sysRoot");
+            }
 
-        return response($json)
-            ->withHeaders([
-                'Content-Type' => 'application/json',
-                'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+            // Record attempt
+            $pendingLog = SecurityLog::create([
+                'user_id' => $request->user()->id,
+                'user_name' => $request->user()->name,
+                'action' => 'Manual Backup Download',
+                'ip_address' => $request->ip(),
+                'status' => 'pending'
             ]);
+
+            // Trigger a database-only backup
+            Artisan::call('backup:run', ['--only-db' => true]);
+
+            // The backup is stored in storage/app/laravel-backup (default name)
+            $backupName = config('app.name', 'laravel-backup');
+            $files = Storage::disk('local')->files($backupName);
+
+            if (empty($files)) {
+                SecurityLog::create([
+                    'action' => 'Backup Failed',
+                    'status' => 'failed',
+                    'details' => 'No backup files found after command execution.'
+                ]);
+                return response()->json(['message' => 'Backup failed or no files found.'], 500);
+            }
+
+            // Get the latest backup file
+            $latestFile = collect($files)->sortByDesc(function ($file) {
+                return Storage::disk('local')->lastModified($file);
+            })->first();
+
+            SecurityLog::where('action', 'Manual Backup Download')
+                ->where('user_id', $request->user()->id)
+                ->where('status', 'pending')
+                ->latest()
+                ->update(['status' => 'success']);
+
+            return response()->download(Storage::disk('local')->path($latestFile));
+        } catch (\Exception $e) {
+            \Log::error('Backup Error: ' . $e->getMessage());
+
+            if (isset($pendingLog)) {
+                $pendingLog->update([
+                    'status' => 'failed',
+                    'details' => $e->getMessage()
+                ]);
+            } else {
+                SecurityLog::create([
+                    'user_id' => $request->user() ? $request->user()->id : null,
+                    'user_name' => $request->user() ? $request->user()->name : 'System',
+                    'action' => 'Backup Failed',
+                    'status' => 'failed',
+                    'ip_address' => $request->ip(),
+                    'details' => $e->getMessage()
+                ]);
+            }
+            return response()->json(['message' => 'Backup failed: ' . $e->getMessage()], 500);
+        }
     }
 
     public function unreadStats(Request $request)

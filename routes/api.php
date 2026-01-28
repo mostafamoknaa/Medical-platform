@@ -4,11 +4,20 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\Auth\OTPController;
+use App\Http\Controllers\Api\UserDocumentController;
+use App\Http\Controllers\Api\ProviderDocumentController;
 use App\Http\Controllers\Api\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\Admin\CouponController;
 use App\Http\Controllers\Api\Admin\PayoutController;
 use App\Http\Controllers\Api\Admin\ContentController;
 use App\Http\Controllers\Api\Admin\NotificationController;
+
+
+// OTP Authentication Routes
+Route::post('/auth/send-otp', [OTPController::class, 'sendOTP']);
+Route::post('/auth/verify-otp', [OTPController::class, 'verifyOTP']);
+Route::post('/auth/resend-otp', [OTPController::class, 'resendOTP']);
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/register-provider', [AuthController::class, 'registerProvider']);
@@ -20,6 +29,18 @@ Route::middleware('auth:sanctum')->group(function () {
         return $request->user()->load(['provider', 'familyMembers']);
     });
     Route::post('/logout', [AuthController::class, 'logout']);
+
+    // User Documents
+    Route::get('/users/documents', [UserDocumentController::class, 'index']);
+    Route::post('/users/documents', [UserDocumentController::class, 'store']);
+    Route::get('/users/documents/{id}', [UserDocumentController::class, 'show']);
+    Route::delete('/users/documents/{id}', [UserDocumentController::class, 'destroy']);
+
+    // Provider Documents
+    Route::get('/provider/documents', [ProviderDocumentController::class, 'index']);
+    Route::post('/provider/documents', [ProviderDocumentController::class, 'store']);
+    Route::get('/provider/documents/{id}', [ProviderDocumentController::class, 'show']);
+    Route::delete('/provider/documents/{id}', [ProviderDocumentController::class, 'destroy']);
 
     // Services
     Route::get('/departments', [\App\Http\Controllers\Api\DepartmentController::class, 'index']);
@@ -47,6 +68,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/payments', [AdminDashboardController::class, 'payments']);
         Route::get('/financial-reports', [AdminDashboardController::class, 'financialReports']);
         Route::get('/system-scan', [AdminDashboardController::class, 'systemScan']);
+        Route::get('/security-stats', [AdminDashboardController::class, 'securityStats']);
         Route::get('/download-backup', [AdminDashboardController::class, 'downloadBackup']);
 
         Route::get('/providers', [AdminDashboardController::class, 'providers']);
