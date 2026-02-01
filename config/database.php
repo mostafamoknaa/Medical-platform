@@ -62,7 +62,7 @@ return [
                 (PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
             'dump' => [
-                'dump_binary_path' => env('DB_DUMP_BINARY_PATH', 'C:/Program Files/MySQL/MySQL Server 8.0/bin'),
+                'dump_binary_path' => 'C:/Program Files/MySQL/MySQL Server 8.0/bin',
                 'use_single_transaction' => true,
                 'add_extra_parameter' => '--protocol=tcp --host=127.0.0.1',
             ],

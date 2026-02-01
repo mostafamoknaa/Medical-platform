@@ -72,5 +72,6 @@
     "start_time": "وقت البدء",
     "end_time": "وقت الانتهاء",
     "success_save": "تم الحفظ بنجاح",
-    "success_delete": "تم الحذف بنجاح"
+    "success_delete": "تم الحذف بنجاح",
+    "health_tips": "نصائح صحية"
 }

@@ -342,6 +342,8 @@ document.addEventListener('DOMContentLoaded', () => {
         payments: renderPayments,
         reports: renderReports,
         content: renderContent,
+        healthtips: renderHealthTips,
+        services: renderServices,
         security: renderSecurity,
         marketing: renderMarketing,
         inbox: renderInbox,
@@ -739,18 +741,34 @@ document.addEventListener('DOMContentLoaded', () => {
         const t = await res.json();
 
         openModal(`Ticket #${t.id}: ${t.subject}`, `
-            <div style="display: flex; flex-direction: column; height: 400px; gap: 1rem;">
-                <div id="chat-messages" style="flex: 1; overflow-y: auto; padding: 1rem; background: var(--bg-primary); border-radius: 12px; display: flex; flex-direction: column; gap: 1rem;">
-                    ${t.messages.map(m => `
-                        <div style="align-self: ${m.user_id === t.user_id ? 'flex-start' : 'flex-end'}; max-width: 80%; background: ${m.user_id === t.user_id ? 'var(--bg-secondary)' : 'var(--accent-primary)'}; color: ${m.user_id === t.user_id ? 'var(--text-primary)' : 'white'}; padding: 1rem; border-radius: 12px; position: relative;">
-                            <p style="font-size: 0.9rem;">${m.message}</p>
-                            <small style="font-size: 0.7rem; opacity: 0.7; margin-top: 0.5rem; display: block;">${m.user.name} | ${new Date(m.created_at).toLocaleString()}</small>
+            <div style="display: flex; flex-direction: column; height: 500px; gap: 1.5rem;">
+                <div id="chat-messages" style="flex: 1; overflow-y: auto; padding: 1.5rem; background: var(--bg-primary); border-radius: 20px; display: flex; flex-direction: column; gap: 1.25rem; border: 1px solid var(--glass-border);">
+                    ${t.messages.map(m => {
+            const isAdmin = m.user_id !== t.user_id;
+            return `
+                        <div style="align-self: ${isAdmin ? 'flex-end' : 'flex-start'}; max-width: 85%; min-width: 120px; 
+                                    background: ${isAdmin ? 'var(--accent-primary)' : 'var(--bg-secondary)'}; 
+                                    color: ${isAdmin ? 'white' : 'var(--text-primary)'}; 
+                                    padding: 1rem 1.25rem; 
+                                    border-radius: ${isAdmin ? '20px 20px 4px 20px' : '20px 20px 20px 4px'}; 
+                                    position: relative;
+                                    box-shadow: ${isAdmin ? '0 4px 15px rgba(14, 165, 233, 0.2)' : '0 4px 15px rgba(0,0,0,0.05)'};
+                                    border: 1px solid ${isAdmin ? 'rgba(255,255,255,0.1)' : 'var(--glass-border)'};">
+                            <p style="font-size: 0.95rem; line-height: 1.5; white-space: pre-wrap;" dir="auto">${m.message}</p>
+                            <div style="margin-top: 0.75rem; display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.7rem;">
+                                <span>${m.user.name}</span>
+                                <span>${new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            </div>
                         </div>
-                    `).join('')}
+                        `;
+        }).join('')}
                 </div>
-                <div class="form-group" style="display: flex; gap: 0.5rem; margin-top: auto;">
-                    <textarea id="reply-msg" placeholder="Type your reply here..." style="flex: 1; min-height: 50px;"></textarea>
-                    <button onclick="sendReply(${t.id})" class="btn-primary" style="padding: 0 1.5rem;"><i class="fas fa-paper-plane"></i></button>
+                <div class="form-group" style="display: flex; gap: 0.75rem; margin-top: auto; background: var(--glass-bg); padding: 0.75rem; border-radius: 16px; border: 1px solid var(--glass-border);">
+                    <textarea id="reply-msg" placeholder="${translations.type_reply || 'Type your reply here...'}" 
+                              style="flex: 1; min-height: 60px; max-height: 120px; border: none; background: transparent; padding: 0.5rem; resize: none; color: var(--text-primary);"></textarea>
+                    <button onclick="sendReply(${t.id})" class="btn-primary" style="padding: 0; width: 50px !important; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
                 </div>
             </div>
         `);
@@ -1231,14 +1249,58 @@ document.addEventListener('DOMContentLoaded', () => {
         const o = window.itemStore['order_' + id];
         const isPending = o.status === 'pending';
 
+        // Prepare Attachments HTML
+        const attachmentsHtml = (o.attachments && o.attachments.length > 0)
+            ? o.attachments.map(att => `
+                <div class="attachment-item" style="padding: 0.8rem; border: 1px solid var(--glass-border); margin-bottom: 0.5rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; background: var(--bg-primary);">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fas fa-file-medical" style="color: var(--accent-primary);"></i>
+                        <div>
+                            <div style="font-weight: 600; font-size: 0.9rem;">${att.attachment_name || att.file_type || 'Document'}</div>
+                            <span class="badge" style="font-size: 0.7rem;">${att.attachment_type || 'file'}</span>
+                        </div>
+                    </div>
+                    <a href="/storage/${att.file_path}" target="_blank" class="btn-icon" style="color: var(--accent-primary); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: rgba(59, 130, 246, 0.1); border-radius: 50%;">
+                        <i class="fas fa-download"></i>
+                    </a>
+                </div>
+            `).join('')
+            : '<p style="color: var(--text-dim); font-size: 0.9rem; font-style: italic;">No attachments available.</p>';
+
+        // Prepare Prescriptions HTML
+        const prescriptionsHtml = (o.prescriptions && Array.isArray(o.prescriptions) && o.prescriptions.length > 0)
+            ? `
+                <div style="overflow-x: auto;">
+                    <table style="width:100%; border-collapse: separate; border-spacing: 0; font-size: 0.9rem;">
+                        <thead>
+                            <tr style="background: var(--bg-primary);">
+                                <th style="padding:0.75rem; text-align:left; border-radius: 8px 0 0 8px;">Medicine</th>
+                                <th style="padding:0.75rem; text-align:left;">Dosage</th>
+                                <th style="padding:0.75rem; text-align:left; border-radius: 0 8px 8px 0;">Duration</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${o.prescriptions.map(p => `
+                                <tr>
+                                    <td style="padding:0.75rem; border-bottom:1px solid var(--glass-border); font-weight: 500;">${p.medicine}</td>
+                                    <td style="padding:0.75rem; border-bottom:1px solid var(--glass-border); color: var(--text-dim);">${p.dosage}</td>
+                                    <td style="padding:0.75rem; border-bottom:1px solid var(--glass-border); color: var(--text-dim);">${p.duration}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `
+            : '<p style="color: var(--text-dim); font-size: 0.9rem; font-style: italic;">No prescriptions added.</p>';
+
         openModal(`Order #${o.id} Details`, `
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; padding: 0.5rem;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; padding: 0.5rem;">
                 <div style="background: var(--bg-secondary); padding: 1.5rem; border-radius: 12px; border: 1px solid var(--glass-border);">
                     <h4 style="margin-bottom: 1rem; color: var(--accent-primary); display: flex; align-items: center; gap: 0.5rem;">
                         <i class="fas fa-notes-medical"></i> Order Info
                     </h4>
                     <div style="display: grid; gap: 0.8rem; font-size: 0.95rem;">
-                        <p><strong>Service:</strong> <span style="color: var(--text-primary)">${o.service?.name}</span></p>
+                        <p><strong>Service:</strong> <span style="color: var(--text-primary)">${o.service ? (o.service.name_ar || o.service.name_en) : '---'}</span></p>
                         <p><strong>Scheduled:</strong> <span style="color: var(--text-primary)">${new Date(o.scheduled_at).toLocaleString()}</span></p>
                         <p><strong>Status:</strong> <span class="badge ${getStatusBadge(o.status)}">${o.status}</span></p>
                     </div>
@@ -1254,10 +1316,39 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </div>
             </div>
+
             ${o.notes ? `
                 <div style="margin-top: 1.5rem; background: rgba(251, 191, 36, 0.05); padding: 1.5rem; border-radius: 12px; border: 1px solid rgba(251, 191, 36, 0.2);">
-                    <h4 style="color: #fbbf24; margin-bottom: 0.5rem;"><i class="fas fa-sticky-note"></i> Notes</h4>
+                    <h4 style="color: #fbbf24; margin-bottom: 0.5rem;"><i class="fas fa-sticky-note"></i> Patient Notes</h4>
                     <p style="color: var(--text-primary); line-height: 1.5;">${o.notes}</p>
+                </div>
+            ` : ''}
+            
+            ${(o.status === 'completed' || o.medical_notes || (o.attachments && o.attachments.length > 0) || (o.prescriptions && o.prescriptions.length > 0)) ? `
+                <div style="margin-top: 1.5rem; border-top: 1px solid var(--glass-border); padding-top: 1.5rem;">
+                    <h3 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1.2rem;">Medical Records</h3>
+                    
+                    ${o.medical_notes ? `
+                        <div style="margin-bottom: 1.5rem;">
+                            <h4 style="font-size: 1rem; color: var(--text-dim); margin-bottom: 0.5rem;">Doctor's Notes</h4>
+                            <p style="background: var(--bg-secondary); padding: 1rem; border-radius: 8px; border: 1px solid var(--glass-border);">${o.medical_notes}</p>
+                        </div>
+                    ` : ''}
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                        <div>
+                            <h4 style="font-size: 1rem; color: var(--text-dim); margin-bottom: 0.5rem;">Prescriptions</h4>
+                            <div style="background: var(--bg-secondary); padding: 1rem; border-radius: 8px; border: 1px solid var(--glass-border);">
+                                ${prescriptionsHtml}
+                            </div>
+                        </div>
+                        <div>
+                            <h4 style="font-size: 1rem; color: var(--text-dim); margin-bottom: 0.5rem;">Attachments & Reports</h4>
+                            <div style="background: var(--bg-secondary); padding: 1rem; border-radius: 8px; border: 1px solid var(--glass-border);">
+                                ${attachmentsHtml}
+                            </div>
+                        </div>
+                    </div>
                 </div>
             ` : ''}
             
@@ -1270,11 +1361,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         <i class="fas fa-times-circle"></i> Cancel Order
                     </button>
                 </div>
-            ` : `
+            ` : (o.status !== 'completed' ? `
                 <div style="margin-top: 2rem; text-align: center; padding: 1rem; background: var(--bg-primary); border-radius: 12px; border: 1px dashed var(--glass-border); color: var(--text-dim);">
-                    <i class="fas fa-info-circle"></i> This order is already <strong>${o.status}</strong>. No further actions available.
+                    <i class="fas fa-info-circle"></i> This order is <strong>${o.status}</strong>.
                 </div>
-            `}
+            ` : '')}
         `);
     };
 
@@ -1572,6 +1663,108 @@ document.addEventListener('DOMContentLoaded', () => {
             ${renderPagination(result, 'content')}
         `;
         attachFilterListeners('content');
+    }
+
+    async function renderHealthTips(page = 1) {
+        let url = `/api/admin/health-tips?page=${page}`;
+        if (currentSearch) url += `&search=${encodeURIComponent(currentSearch)}`;
+
+        const res = await apiFetch(url);
+        if (!res) return;
+        const result = await res.json();
+        const tips = Array.isArray(result) ? result : (result.data || []);
+
+        tips.forEach(t => { window.itemStore['tip_' + t.id] = t; });
+
+        viewContent.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                <h1 class="view-title">${translations.health_tips || 'Health Tips'}</h1>
+                <button onclick="editHealthTip()" class="btn-icon" style="background: var(--accent-primary); color: white;"><i class="fas fa-plus"></i> ${translations.add}</button>
+            </div>
+
+            ${renderFilterControls('healthtips', ['search'])}
+
+            <div class="data-table-container">
+                <table>
+                    <thead>
+                        <tr><th>Title (AR)</th><th>Title (EN)</th><th>Color</th><th>Status</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        ${tips.map(t => `
+                            <tr>
+                                <td>${t.title_ar}</td>
+                                <td>${t.title_en}</td>
+                                <td><span style="display: inline-block; width: 20px; height: 20px; border-radius: 4px; background: ${t.color}; vertical-align: middle; margin-right: 5px;"></span> ${t.color}</td>
+                                <td><span class="badge ${t.is_active ? 'badge-success' : 'badge-warning'}">${t.is_active ? 'Active' : 'Inactive'}</span></td>
+                                <td>
+                                    <div class="action-buttons">
+                                        <button onclick="editHealthTip(${t.id})" class="btn-icon"><i class="fas fa-edit"></i></button>
+                                        <button onclick="deleteHealthTip(${t.id})" class="btn-icon" style="color: var(--danger)"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('')}
+                        ${tips.length === 0 ? '<tr><td colspan="5" style="text-align: center; padding: 2rem;">No health tips found.</td></tr>' : ''}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        attachFilterListeners('healthtips');
+    }
+
+    async function renderServices(page = 1) {
+        if (!window.specialtiesList) {
+            const sr = await apiFetch('/api/admin/specialties');
+            const sresult = await sr.json();
+            window.specialtiesList = sresult.data || sresult;
+        }
+
+        let url = `/api/admin/services?page=${page}`;
+        if (currentSearch) url += `&search=${encodeURIComponent(currentSearch)}`;
+        if (currentFilters.specialty_id) url += `&specialty_id=${currentFilters.specialty_id}`;
+
+        const res = await apiFetch(url);
+        if (!res) return;
+        const result = await res.json();
+        const services = result.data || [];
+
+        services.forEach(s => { window.itemStore['service_' + s.id] = s; });
+
+        viewContent.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                <h1 class="view-title">${translations.services || 'Services'}</h1>
+                <button onclick="editService()" class="btn-icon" style="background: var(--accent-primary); color: white;"><i class="fas fa-plus"></i> ${translations.add}</button>
+            </div>
+
+            ${renderFilterControls('services', ['search'])}
+
+            <div class="data-table-container">
+                <table>
+                    <thead>
+                        <tr><th>Name (AR)</th><th>Name (EN)</th><th>Specialty</th><th>Price</th><th>Duration</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        ${services.map(s => `
+                            <tr>
+                                <td>${s.name_ar}</td><td>${s.name_en}</td>
+                                <td><span class="badge">${s.specialty ? s.specialty.name_en : '---'}</span></td>
+                                <td>$${s.base_price}</td>
+                                <td>${s.duration || '---'}</td>
+                                <td>
+                                    <div class="action-buttons">
+                                        <button onclick="editService(${s.id})" class="btn-icon"><i class="fas fa-edit"></i></button>
+                                        <button onclick="deleteService(${s.id})" class="btn-icon" style="color: var(--danger)"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('')}
+                        ${services.length === 0 ? '<tr><td colspan="6" style="text-align: center; padding: 2rem;">No services found.</td></tr>' : ''}
+                    </tbody>
+                </table>
+            </div>
+            ${renderPagination(result, 'services')}
+        `;
+        attachFilterListeners('services');
     }
 
     async function renderMarketing(page = 1) {
@@ -2156,6 +2349,138 @@ document.addEventListener('DOMContentLoaded', () => {
                     const error = await res.json();
                     Swal.fire('Error!', error.message || 'Something went wrong.', 'error');
                 }
+            }
+        }
+    };
+
+    // Health Tip CRUD
+    window.editHealthTip = (id = null) => {
+        const t = id ? window.itemStore['tip_' + id] : { title_ar: '', title_en: '', content_ar: '', content_en: '', color: '#10b981', is_active: true };
+        openModal(id ? 'Edit Health Tip' : 'Add Health Tip', `
+            <div class="form-group"><label>Title (AR)</label><input type="text" id="t-title_ar" value="${t.title_ar}"></div>
+            <div class="form-group"><label>Title (EN)</label><input type="text" id="t-title_en" value="${t.title_en}"></div>
+            <div class="form-group"><label>Content (AR)</label><textarea id="t-content_ar" style="min-height: 80px;">${t.content_ar}</textarea></div>
+            <div class="form-group"><label>Content (EN)</label><textarea id="t-content_en" style="min-height: 80px;">${t.content_en}</textarea></div>
+            <div class="form-group"><label>Color</label><input type="color" id="t-color" value="${t.color}" style="height: 40px;"></div>
+            <div class="form-group"><label>Status</label>
+                <select id="t-is_active">
+                    <option value="1" ${t.is_active ? 'selected' : ''}>Active</option>
+                    <option value="0" ${!t.is_active ? 'selected' : ''}>Inactive</option>
+                </select>
+            </div>
+            <button class="btn-primary" onclick="saveHealthTip(${id})">${translations.save}</button>
+        `);
+    };
+
+    window.saveHealthTip = async (id = null) => {
+        const payload = {
+            title_ar: document.getElementById('t-title_ar').value,
+            title_en: document.getElementById('t-title_en').value,
+            content_ar: document.getElementById('t-content_ar').value,
+            content_en: document.getElementById('t-content_en').value,
+            color: document.getElementById('t-color').value,
+            is_active: document.getElementById('t-is_active').value == '1'
+        };
+        const endpoint = id ? `/api/admin/health-tips/${id}` : '/api/admin/health-tips';
+        const res = await apiFetch(endpoint, {
+            method: id ? 'PUT' : 'POST',
+            body: JSON.stringify(payload),
+            headers: { 'Content-Type': 'application/json' }
+        });
+        if (res && res.ok) {
+            closeModal();
+            navigate('healthtips');
+            Swal.fire('Saved!', '', 'success');
+        }
+    };
+
+    window.deleteHealthTip = async (id) => {
+        const result = await Swal.fire({
+            title: translations.confirm_delete,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: translations.delete
+        });
+        if (result.isConfirmed) {
+            const res = await apiFetch(`/api/admin/health-tips/${id}`, { method: 'DELETE' });
+            if (res && res.ok) {
+                navigate('healthtips');
+                Swal.fire('Deleted!', '', 'success');
+            }
+        }
+    };
+
+    // Service CRUD
+    window.editService = async (id = null) => {
+        const s = id ? window.itemStore['service_' + id] : { name_ar: '', name_en: '', description_ar: '', description_en: '', base_price: 0, duration: '', specialty_id: '', notes: [], includes: [], icon: '' };
+
+        if (!window.specialtiesList) {
+            const sr = await apiFetch('/api/admin/specialties');
+            const sresult = await sr.json();
+            window.specialtiesList = sresult.data || sresult;
+        }
+
+        const notesStr = Array.isArray(s.notes) ? s.notes.join('\n') : '';
+        const includesStr = Array.isArray(s.includes) ? s.includes.join('\n') : '';
+
+        openModal(id ? 'Edit Service' : 'Add Service', `
+            <div class="form-group"><label>Name (AR)</label><input type="text" id="ser-name_ar" value="${s.name_ar}"></div>
+            <div class="form-group"><label>Name (EN)</label><input type="text" id="ser-name_en" value="${s.name_en}"></div>
+            <div class="form-group"><label>Specialty</label>
+                <select id="ser-specialty_id">
+                    <option value="">Select Specialty</option>
+                    ${window.specialtiesList.map(sp => `<option value="${sp.id}" ${sp.id == s.specialty_id ? 'selected' : ''}>${sp.name_en}</option>`).join('')}
+                </select>
+            </div>
+            <div class="form-group"><label>Base Price</label><input type="number" step="0.01" id="ser-base_price" value="${s.base_price}"></div>
+            <div class="form-group"><label>Duration</label><input type="text" id="ser-duration" value="${s.duration || ''}"></div>
+            <div class="form-group"><label>Icon (FA class)</label><input type="text" id="ser-icon" value="${s.icon || ''}"></div>
+            <div class="form-group"><label>Description (AR)</label><textarea id="ser-description_ar">${s.description_ar || ''}</textarea></div>
+            <div class="form-group"><label>Description (EN)</label><textarea id="ser-description_en">${s.description_en || ''}</textarea></div>
+            <div class="form-group"><label>Notes (One per line)</label><textarea id="ser-notes">${notesStr}</textarea></div>
+            <div class="form-group"><label>Includes (One per line)</label><textarea id="ser-includes">${includesStr}</textarea></div>
+            <button class="btn-primary" onclick="saveService(${id})">${translations.save}</button>
+        `);
+    };
+
+    window.saveService = async (id = null) => {
+        const payload = {
+            name_ar: document.getElementById('ser-name_ar').value,
+            name_en: document.getElementById('ser-name_en').value,
+            specialty_id: document.getElementById('ser-specialty_id').value,
+            base_price: document.getElementById('ser-base_price').value,
+            duration: document.getElementById('ser-duration').value,
+            icon: document.getElementById('ser-icon').value,
+            description_ar: document.getElementById('ser-description_ar').value,
+            description_en: document.getElementById('ser-description_en').value,
+            notes: document.getElementById('ser-notes').value.split('\n').filter(l => l.trim() !== ''),
+            includes: document.getElementById('ser-includes').value.split('\n').filter(l => l.trim() !== '')
+        };
+        const endpoint = id ? `/api/admin/services/${id}` : '/api/admin/services';
+        const res = await apiFetch(endpoint, {
+            method: id ? 'PUT' : 'POST',
+            body: JSON.stringify(payload),
+            headers: { 'Content-Type': 'application/json' }
+        });
+        if (res && res.ok) {
+            closeModal();
+            navigate('services');
+            Swal.fire('Saved!', '', 'success');
+        }
+    };
+
+    window.deleteService = async (id) => {
+        const result = await Swal.fire({
+            title: translations.confirm_delete,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: translations.delete
+        });
+        if (result.isConfirmed) {
+            const res = await apiFetch(`/api/admin/services/${id}`, { method: 'DELETE' });
+            if (res && res.ok) {
+                navigate('services');
+                Swal.fire('Deleted!', '', 'success');
             }
         }
     };

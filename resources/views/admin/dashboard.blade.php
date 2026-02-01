@@ -55,6 +55,14 @@
                     <span class="icon"><i class="fas fa-microscope"></i></span>
                     <span class="text">{{ __('specialties') }}</span>
                 </a>
+                <a href="#" class="nav-item" data-view="services">
+                    <span class="icon"><i class="fas fa-concierge-bell"></i></span>
+                    <span class="text">{{ __('services') }}</span>
+                </a>
+                <a href="#" class="nav-item" data-view="healthtips">
+                    <span class="icon"><i class="fas fa-heartbeat"></i></span>
+                    <span class="text">{{ __('health_tips') }}</span>
+                </a>
                 <a href="#" class="nav-item" data-view="schedules">
                     <span class="icon"><i class="fas fa-calendar-alt"></i></span>
                     <span class="text">{{ __('schedules') }}</span>

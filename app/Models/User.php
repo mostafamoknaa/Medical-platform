@@ -26,6 +26,8 @@ class User extends Authenticatable
         'role',
         'id_number',
         'id_expiry_date',
+        'identity_number',
+        'identity_expiry_date',
         'birth_date',
         'gender',
         'insurance_company',
@@ -33,6 +35,10 @@ class User extends Authenticatable
         'insurance_expiry_date',
         'medical_history',
         'address',
+        'city',
+        'neighborhood',
+        'street',
+        'building_no',
         'latitude',
         'longitude',
         'phone_verified_at',
@@ -51,6 +57,7 @@ class User extends Authenticatable
             'phone_verified_at' => 'datetime',
             'password' => 'hashed',
             'id_expiry_date' => 'date',
+            'identity_expiry_date' => 'date',
             'birth_date' => 'date',
             'insurance_expiry_date' => 'date',
             'latitude' => 'decimal:8',
@@ -76,6 +83,16 @@ class User extends Authenticatable
     public function orders()
     {
         return $this->hasMany(Order::class);
+    }
+
+    public function consultations()
+    {
+        return $this->hasMany(Consultation::class);
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(Review::class);
     }
 
     public function isAdminOrStaff()

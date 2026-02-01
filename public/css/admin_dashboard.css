@@ -427,12 +427,36 @@ tr:last-child td {
 .modal {
     background: var(--bg-secondary);
     width: 100%;
-    max-width: 500px;
+    max-width: 650px;
+    /* Slightly wider for complex forms */
+    max-height: 90vh;
+    /* Don't exceed viewport height */
+    overflow-y: auto;
+    /* Enable vertical scrolling */
     border-radius: 24px;
     padding: 2rem;
     box-shadow: var(--shadow);
     transform: scale(0.9);
     transition: all 0.3s;
+    position: relative;
+}
+
+/* Custom scrollbar for better look in dark mode */
+.modal::-webkit-scrollbar {
+    width: 8px;
+}
+
+.modal::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.modal::-webkit-scrollbar-thumb {
+    background: var(--glass-border);
+    border-radius: 10px;
+}
+
+.modal::-webkit-scrollbar-thumb:hover {
+    background: var(--accent-primary);
 }
 
 .modal-overlay.active .modal {

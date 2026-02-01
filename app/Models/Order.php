@@ -17,14 +17,22 @@ class Order extends Model
         'latitude',
         'longitude',
         'notes',
+        'requested_supplies',
         'payment_method',
         'payment_status',
+        'medical_notes',
+        'prescriptions',
+        'digital_signature',
+        'completed_at',
     ];
 
     protected $casts = [
         'scheduled_at' => 'datetime',
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',
+        'requested_supplies' => 'array',
+        'prescriptions' => 'array',
+        'completed_at' => 'datetime',
     ];
 
     public function user()

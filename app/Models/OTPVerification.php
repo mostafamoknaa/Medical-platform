@@ -9,6 +9,8 @@ class OTPVerification extends Model
 {
     use HasFactory;
 
+    protected $table = 'otp_verifications';
+
     protected $fillable = [
         'phone',
         'otp_code',

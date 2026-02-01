@@ -55,7 +55,11 @@ Register a new regular user.
   "identity_number": "1234567890", // Optional
   "address": "Riyadh, Saudi Arabia", // Optional
   "latitude": 24.7136, // Optional
-  "longitude": 46.6753 // Optional
+  "longitude": 46.6753, // Optional
+  "identity_expiry_date": "2030-01-01", // Optional (New)
+  "insurance_company": "Bupa", // Optional (New)
+  "insurance_policy_number": "POL123456", // Optional (New)
+  "medical_history_notes": "Allergic to Penicillin" // Optional (New)
 }
 ```
 
@@ -63,6 +67,23 @@ Register a new regular user.
 ```json
 {
   "message": "User registered successfully",
+  "user": { ... }
+}
+```
+
+### Update Profile
+Update current user details.
+
+**Endpoint:** `PUT /user/profile`
+**Auth:** Bearer Token
+
+**Request:**
+Fields same as Register (User).
+
+**Response (200 OK):**
+```json
+{
+  "message": "Profile updated successfully",
   "user": { ... }
 }
 ```
@@ -114,6 +135,109 @@ Get current logged-in user details.
 }
 ```
 
+---
+
+## 2. Family Members
+
+### List Family Members
+**Endpoint:** `GET /family-members`
+**Auth:** Bearer Token
+
+**Response (200 OK):**
+```json
+[
+  {
+    "id": 1,
+    "name": "Jane Doe",
+    "relationship": "wife",
+    "birth_date": "1992-05-15",
+    "gender": "female",
+    "medical_history": "..."
+  }
+]
+```
+
+### Add Family Member
+**Endpoint:** `POST /family-members`
+**Auth:** Bearer Token
+
+**Request:**
+```json
+{
+  "name": "Jane Doe", // Required
+  "phone": "0501234567", // Optional (New)
+  "relationship": "wife", // Required
+  "birth_date": "1992-05-15", // Required (YYYY-MM-DD)
+  "gender": "female", // Required (male, female, other)
+  "medical_history": "None" // Optional
+}
+```
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "family_member": { ... }
+}
+```
+
+### Update Family Member
+**Endpoint:** `PUT /family-members/{id}`
+**Auth:** Bearer Token
+
+**Request:** Same as Add Family Member.
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "family_member": { ... }
+}
+```
+
+### Delete Family Member
+**Endpoint:** `DELETE /family-members/{id}`
+**Auth:** Bearer Token
+
+**Response (200 OK):**
+```json
+{ "success": true, "message": "Deleted successfully" }
+```
+
+---
+
+## 3. Wallet
+
+### Get Balance
+**Endpoint:** `GET /wallet/balance`
+**Auth:** Bearer Token
+
+**Response (200 OK):**
+```json
+{
+  "balance": 150.50,
+  "currency": "SAR"
+}
+```
+
+### Get Transactions
+**Endpoint:** `GET /wallet/transactions`
+**Auth:** Bearer Token
+
+**Response (200 OK):**
+```json
+[
+  {
+    "id": 1,
+    "amount": 100.00,
+    "type": "deposit", // deposit, withdrawal, payment, refund
+    "description": "Top up",
+    "status": "completed",
+    "created_at": "2024-03-20 14:00:00"
+  }
+]
+```
+
 ### Logout
 Invalidate current session.
 
@@ -127,7 +251,53 @@ Invalidate current session.
 
 ---
 
-## 2. OTP System
+## 4. Provider Financials
+
+### Get Financial Stats
+**Endpoint:** `GET /provider/wallet/stats`
+**Auth:** Bearer Token (Provider)
+
+**Response:**
+```json
+{
+  "total_income": 5000.0,
+  "app_share": 500.0,
+  "taxes": 750.0,
+  "net_profit": 3750.0,
+  "currency": "SAR"
+}
+```
+
+### Get Payout History
+**Endpoint:** `GET /provider/payouts`
+**Auth:** Bearer Token (Provider)
+
+**Response:** Paginated list of payout requests.
+
+---
+
+## 5. Settings & App Info (New)
+
+### Get App Settings
+**Endpoint:** `GET /settings`
+**Auth:** Bearer Token (or None if public)
+
+**Response:**
+```json
+{
+  "settings": {
+    "support_whatsapp": "0501234567",
+    "support_phone": "920000000",
+    "support_email": "support@esnad.com"
+  },
+  "support_whatsapp": "0501234567",
+  "support_phone": "920000000"
+}
+```
+
+---
+
+## 6. OTP System
 
 ### Send OTP
 Send a verification code to a phone number.
@@ -177,7 +347,32 @@ Verify code (Login/Register flow or Phone Confirmation).
 
 ---
 
-## 3. Documents (User & Provider)
+## 7. Coupons (Public)
+
+### Validate Coupon
+**Endpoint:** `POST /coupons/validate`
+**Auth:** Bearer Token
+
+**Request:**
+```json
+{
+  "code": "SAVE20",
+  "amount": 150.0
+}
+```
+
+**Response:**
+```json
+{
+  "valid": true,
+  "discount": 30.0,
+  "final_amount": 120.0
+}
+```
+
+---
+
+## 8. Documents (User & Provider)
 
 ### Upload User Document
 **Endpoint:** `POST /users/documents`
@@ -211,7 +406,7 @@ Verify code (Login/Register flow or Phone Confirmation).
 
 ---
 
-## 4. Services & Lookups
+## 9. Services & Lookups
 
 ### Get Departments
 **Endpoint:** `GET /departments`
@@ -231,16 +426,31 @@ Verify code (Login/Register flow or Phone Confirmation).
 **Query Parameters:**
 - `department_id` (Optional): Filter by department
 
-### Get Services
+### Get Services (Enhanced)
 **Endpoint:** `GET /services`
 **Auth:** Bearer Token
 
 **Query Parameters:**
 - `specialty_id` (Optional)
 
+**Response:**
+```json
+[
+  {
+    "id": 1,
+    "name_ar": "استشارة",
+    "name_en": "Consultation",
+    "service_type_ar": "استشارة فورية",
+    "service_type_en": "Instant Consultation",
+    "base_price": 100.0,
+    "duration": "30 min"
+  }
+]
+```
+
 ---
 
-## 5. Schedules (Providers)
+## 10. Schedules (Providers)
 
 ### Get Schedules
 **Endpoint:** `GET /schedules`
@@ -268,9 +478,31 @@ Verify code (Login/Register flow or Phone Confirmation).
 
 ---
 
-## 6. Orders (Bookings)
+## 11. Provider Operations (New)
 
-### Create Order
+### Get Provider Dashboard
+**Endpoint:** `GET /provider/dashboard`
+**Auth:** Bearer Token (Provider)
+
+**Response:** Returns activity summary (orders count, wallet, rating).
+
+### Update Real-time Location
+**Endpoint:** `POST /provider/location`
+**Auth:** Bearer Token (Provider)
+
+**Request:**
+```json
+{
+  "latitude": 24.1234,
+  "longitude": 46.1234
+}
+```
+
+---
+
+## 12. Orders (Bookings) (Enhanced)
+
+### Create Order (5-Step Flow)
 **Endpoint:** `POST /orders`
 **Auth:** Bearer Token (User)
 
@@ -283,17 +515,18 @@ Verify code (Login/Register flow or Phone Confirmation).
   "address": "Home Address", // Required
   "latitude": 24.123, // Optional
   "longitude": 46.123, // Optional
-  "payment_method": "cash", // cash, wallet, insurance, epayment
-  "notes": "Please come quickly" // Optional
+  "payment_method": "epayment", // cash, wallet, insurance, epayment, apple_pay, bank_transfer
+  "notes": "Please come quickly", // Optional
+  "requested_supplies": ["bandage", "alcohol"], // Optional
+  "attachments": [file1, file2] // Optional (Files, multipart) - Patient Uploads
 }
 ```
 
-### Get My Orders
+### Get My Appointments (Filtering)
 **Endpoint:** `GET /orders`
 **Auth:** Bearer Token
-**Roles:**
-- **User:** Returns user's order history.
-- **Provider:** Returns orders assigned to provider.
+**Query Parameters:**
+- `status`: `active` (Pending/Accepted/OnWay/Arrived) or `completed` or `cancelled`.
 
 ### Update Order Status
 **Endpoint:** `POST /orders/{id}/status`
@@ -307,9 +540,181 @@ Verify code (Login/Register flow or Phone Confirmation).
 ```
 *Note: A provider can accept a 'pending' order by setting status to 'accepted' if they are verified and no provider is assigned yet.*
 
+### Complete Order (Provider)
+**Endpoint:** `POST /orders/{id}/complete`
+**Auth:** Bearer Token (Provider)
+**Body Type:** `multipart/form-data` (if reports attached)
+
+**Request:**
+- `medical_notes`: (String, Required)
+- `prescriptions`: (Array of objects, Optional) `[{"medicine":"X", "dosage":"Y"}]`
+- `digital_signature`: (String, Required) Base64
+- `reports[0][file]`: (File) Medical Report / Lab Result
+- `reports[0][type]`: (String) `medical_report`, `lab_result`, `x_ray`
+- `reports[0][name]`: (String) "Blood Analysis"
+
+**Response:**
+```json
+{
+  "message": "Order completed successfully",
+  "order": { ... }
+}
+```
+
+### Get Order Invoice
+**Endpoint:** `GET /orders/{id}/invoice`
+**Auth:** Bearer Token
+
+**Response:**
+```json
+{
+  "invoice_id": "INV-000001",
+  "total_amount": 150.00,
+  "status": "paid",
+  "date": "2024-03-25"
+}
+```
+
 ---
 
-## 7. Support
+## 13. Medical Records (New)
+
+### Get Medical Reports
+Fetch X-Rays, Lab Results, and Medical Reports.
+
+**Endpoint:** `GET /medical-records/reports`
+**Auth:** Bearer Token (User)
+
+**Response:**
+```json
+[
+  {
+    "id": 1,
+    "title": "Blood Analysis",
+    "type": "lab_result",
+    "doctor_name": "Dr. Ahmed",
+    "date": "2025-12-10",
+    "file_url": "http://...",
+    "file_size": "1.8 MB"
+  }
+]
+```
+
+### Get Prescriptions
+Fetch prescriptions from completed orders.
+
+**Endpoint:** `GET /medical-records/prescriptions`
+**Auth:** Bearer Token (User)
+
+**Response:**
+```json
+[
+  {
+    "id": "105-unique",
+    "medicine_name": "Panadol 500mg",
+    "doctor_name": "Dr. Ahmed",
+    "dosage": "Every 6 hours",
+    "duration": "5 days",
+    "date": "2025-12-18"
+  }
+]
+```
+
+---
+
+## 14. Consultations (Remote)
+
+### Get Consultations
+**Endpoint:** `GET /consultations`
+**Auth:** Bearer Token
+
+**Response:**
+```json
+[
+  {
+    "id": 1,
+    "type": "video",
+    "status": "pending",
+    "scheduled_at": "...",
+    "zoom_join_url": "..." // If applicable
+  }
+]
+```
+
+### Create Consultation
+**Endpoint:** `POST /consultations`
+**Auth:** Bearer Token (User)
+
+**Request:**
+```json
+{
+  "provider_id": 1,
+  "type": "video", // text, voice, video
+  "scheduled_at": "2024-03-25 10:00:00"
+}
+```
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "consultation": {
+    "id": 1,
+    "zoom_join_url": "https://zoom.us/j/..."
+  }
+}
+```
+
+---
+
+## 15. Ratings & Reviews
+
+### Get Provider Reviews
+**Endpoint:** `GET /providers/{id}/reviews`
+**Auth:** Bearer Token
+
+**Response:**
+```json
+{
+  "average_rating": 4.5,
+  "total_reviews": 10,
+  "reviews": [ ... ]
+}
+```
+
+### Submit Review
+**Endpoint:** `POST /reviews`
+**Auth:** Bearer Token (User)
+
+**Request:**
+```json
+{
+  "provider_id": 1,
+  "order_id": 1, // Optional but recommended
+  "rating": 5, // 1 to 5
+  "comment": "Excellent service!"
+}
+```
+
+---
+
+## 16. Notifications (FCM & Database)
+
+### Get Notifications
+**Endpoint:** `GET /notifications`
+**Auth:** Bearer Token
+
+### Mark as Read
+**Endpoint:** `POST /notifications/{id}/read`
+**Auth:** Bearer Token
+
+### Mark All as Read
+**Endpoint:** `POST /notifications/read-all`
+**Auth:** Bearer Token
+
+---
+
+## 17. Support
 
 ### Create Ticket
 **Endpoint:** `POST /support/tickets`

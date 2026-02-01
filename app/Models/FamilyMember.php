@@ -9,6 +9,7 @@ class FamilyMember extends Model
     protected $fillable = [
         'user_id',
         'name',
+        'phone',
         'relationship',
         'birth_date',
         'gender',

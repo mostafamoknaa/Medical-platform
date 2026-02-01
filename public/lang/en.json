@@ -108,5 +108,7 @@
     "revenue_performance": "Revenue Performance",
     "expense_breakdown": "Expense Breakdown",
     "from_last_month": "from last month",
-    "generating_pdf": "Generating PDF..."
+    "generating_pdf": "Generating PDF...",
+    "type_reply": "Type your reply here...",
+    "health_tips": "Health Tips"
 }

@@ -235,6 +235,73 @@ class AdminDashboardController extends Controller
         return response()->json(['message' => 'Specialty deleted']);
     }
 
+    public function manageServices(Request $request)
+    {
+        if ($request->isMethod('post')) {
+            $request->validate([
+                'name_ar' => 'required|string',
+                'name_en' => 'required|string',
+                'service_type_ar' => 'nullable|string',
+                'service_type_en' => 'nullable|string',
+                'description_ar' => 'nullable|string',
+                'description_en' => 'nullable|string',
+                'specialty_id' => 'required|exists:specialties,id',
+                'base_price' => 'required|numeric|min:0',
+                'duration' => 'nullable|string',
+                'notes' => 'nullable|array',
+                'includes' => 'nullable|array',
+                'icon' => 'nullable|string',
+            ]);
+            $service = \App\Models\Service::create($request->all());
+            return response()->json($service, 201);
+        }
+
+        $query = \App\Models\Service::with('specialty.department')->latest();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name_ar', 'like', "%{$search}%")
+                    ->orWhere('name_en', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('specialty_id')) {
+            $query->where('specialty_id', $request->specialty_id);
+        }
+
+        return response()->json($query->paginate(10));
+    }
+
+    public function updateService(Request $request, \App\Models\Service $service)
+    {
+        $request->validate([
+            'name_ar' => 'required|string',
+            'name_en' => 'required|string',
+            'service_type_ar' => 'nullable|string',
+            'service_type_en' => 'nullable|string',
+            'description_ar' => 'nullable|string',
+            'description_en' => 'nullable|string',
+            'specialty_id' => 'required|exists:specialties,id',
+            'base_price' => 'required|numeric|min:0',
+            'duration' => 'nullable|string',
+            'notes' => 'nullable|array',
+            'includes' => 'nullable|array',
+            'icon' => 'nullable|string',
+        ]);
+        $service->update($request->all());
+        return response()->json($service);
+    }
+
+    public function deleteService(\App\Models\Service $service)
+    {
+        if ($service->orders()->count() > 0) {
+            return response()->json(['message' => 'Cannot delete service with existing orders'], 422);
+        }
+        $service->delete();
+        return response()->json(['message' => 'Service deleted']);
+    }
+
     public function updateUser(Request $request, User $user)
     {
         $request->validate([
@@ -449,10 +516,8 @@ class AdminDashboardController extends Controller
     {
         try {
             // Fix for Windows Winsock error 10106
-            // Ensure SystemRoot is available for process spawning
             if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
-                $sysRoot = getenv('SystemRoot') ?: 'C:\Windows';
-                putenv("SystemRoot=$sysRoot");
+                putenv('SystemRoot=C:\\Windows');
             }
 
             // Record attempt

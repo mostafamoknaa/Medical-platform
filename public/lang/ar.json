@@ -110,5 +110,7 @@
     "revenue_performance": "أداء الإيرادات",
     "expense_breakdown": "توزيع المصروفات",
     "from_last_month": "عن الشهر الماضي",
-    "generating_pdf": "جاري إنشاء ملف PDF..."
+    "generating_pdf": "جاري إنشاء ملف PDF...",
+    "type_reply": "اكتب ردك هنا...",
+    "health_tips": "نصائح صحية"
 }

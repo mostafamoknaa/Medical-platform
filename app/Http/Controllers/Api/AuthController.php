@@ -20,6 +20,8 @@ class AuthController extends Controller
             'password' => ['required', 'confirmed', Password::defaults()],
             'id_number' => 'nullable|string',
             'id_expiry_date' => 'nullable|date',
+            'identity_number' => 'nullable|string',
+            'identity_expiry_date' => 'nullable|date',
             'birth_date' => 'nullable|date',
             'gender' => 'nullable|in:male,female,other',
             'insurance_company' => 'nullable|string',
@@ -42,6 +44,8 @@ class AuthController extends Controller
             'role' => 'user',
             'id_number' => $request->id_number,
             'id_expiry_date' => $request->id_expiry_date,
+            'identity_number' => $request->identity_number,
+            'identity_expiry_date' => $request->identity_expiry_date,
             'birth_date' => $request->birth_date,
             'gender' => $request->gender,
             'insurance_company' => $request->insurance_company,
@@ -152,5 +156,41 @@ class AuthController extends Controller
     {
         $request->user()->currentAccessToken()->delete();
         return response()->json(['message' => 'Logged out']);
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $user = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'name' => 'sometimes|string|max:255',
+            'phone' => 'sometimes|string|unique:users,phone,' . $user->id,
+            'email' => 'sometimes|email|unique:users,email,' . $user->id,
+            'id_number' => 'nullable|string',
+            'id_expiry_date' => 'nullable|date',
+            'identity_number' => 'nullable|string',
+            'identity_expiry_date' => 'nullable|date',
+            'birth_date' => 'nullable|date',
+            'gender' => 'nullable|in:male,female,other',
+            'insurance_company' => 'nullable|string',
+            'insurance_policy_number' => 'nullable|string',
+            'insurance_expiry_date' => 'nullable|date',
+            'medical_history' => 'nullable|string',
+            'address' => 'nullable|string',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'fcm_token' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $user->update($request->except(['password', 'role']));
+
+        return response()->json([
+            'message' => 'Profile updated successfully',
+            'user' => $user->load('provider'),
+        ]);
     }
 }
