@@ -13,6 +13,7 @@ class WalletTransaction extends Model
         'reference_type',
         'reference_id',
         'status',
+        'description',
     ];
 
     public function user()

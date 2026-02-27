@@ -69,5 +69,6 @@
     "start_time": "Start Time",
     "end_time": "End Time",
     "success_save": "Saved successfully",
-    "success_delete": "Deleted successfully"
+    "success_delete": "Deleted successfully",
+    "health_tips": "Health Tips"
 }

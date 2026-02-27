@@ -15,6 +15,9 @@ class Provider extends Model
         'bio',
         'verification_status',
         'wallet_balance',
+        'id_document',
+        'license_document',
+        'insurance_document',
     ];
 
     public function user()
@@ -40,5 +43,15 @@ class Provider extends Model
     public function schedules()
     {
         return $this->hasMany(ProviderSchedule::class);
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    public function averageRating()
+    {
+        return $this->reviews()->avg('rating') ?: 0;
     }
 }

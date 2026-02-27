@@ -8,9 +8,22 @@ use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
-    public function index()
+    public function __construct()
     {
-        return response()->json(AdminNotification::latest()->get());
+        \Illuminate\Support\Facades\App::setLocale('ar');
+    }
+
+    public function index(Request $request)
+    {
+        $query = AdminNotification::latest();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where('title', 'like', "%{$search}%")
+                ->orWhere('message', 'like', "%{$search}%");
+        }
+
+        return response()->json($query->paginate(10));
     }
 
     public function store(Request $request)
@@ -45,10 +58,35 @@ class NotificationController extends Controller
         return response()->json(['message' => 'Notification deleted']);
     }
 
-    public function send(AdminNotification $notification)
+    public function send(AdminNotification $notification, \App\Services\FcmService $fcm)
     {
-        // Mock sending logic
-        $notification->update(['sent_at' => now()]);
-        return response()->json(['message' => 'Notification sent successfully']);
+        // 1. Update database status
+        $notification->update([
+            'sent_at' => now(),
+            'status' => 'sent'
+        ]);
+
+        // 2. Determine target users
+        $query = \App\Models\User::whereNotNull('fcm_token');
+        if ($notification->target === 'users') {
+            $query->where('role', 'user');
+        } elseif ($notification->target === 'providers') {
+            $query->where('role', 'provider');
+        }
+
+        // 3. Dispatch Push Notifications
+        $users = $query->get();
+        foreach ($users as $user) {
+            $fcm->sendPushNotification(
+                $user->fcm_token,
+                $notification->title,
+                $notification->message
+            );
+        }
+
+        return response()->json([
+            'message' => 'Notification sent successfully',
+            'push_count' => $users->count()
+        ]);
     }
 }

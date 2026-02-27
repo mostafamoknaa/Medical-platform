@@ -12,6 +12,9 @@ class Consultation extends Model
         'type',
         'status',
         'scheduled_at',
+        'zoom_meeting_id',
+        'zoom_start_url',
+        'zoom_join_url',
     ];
 
     protected $casts = [
